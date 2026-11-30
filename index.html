@@ -424,14 +424,11 @@ function loadProgressFile(input){
         alert("That doesn't look like a readable file.");
         return;
       }
-      if("contact" in parsed && ("experience" in parsed || "recipient" in parsed)){
+      if(parsed.contact && typeof parsed.contact === "object" && !Array.isArray(parsed.contact) &&
+         parsed.recipient && typeof parsed.recipient === "object" && !Array.isArray(parsed.recipient)){
         state = Object.assign({}, state, parsed);
-      } else if("contact" in parsed){
-        // looks like a Resume Builder backup file — just pull contact info across
-        state.contact = Object.assign({}, state.contact, parsed.contact);
-        alert("Loaded contact info from that file. (It looks like a Resume Builder backup — only the contact details were imported.)");
       } else {
-        alert("That doesn't look like a saved file from this tool or the Resume Builder.");
+        alert("That doesn't look like a saved progress file from the Cover Letter Builder.");
         return;
       }
       persist();
@@ -800,7 +797,6 @@ function fieldInput(label, path, value, placeholder, type){
 function renderContactTab(){
   const c = state.contact;
   return '<div class="section-head"><h2>Contact Info</h2></div>'
-    + '<button type="button" class="btn btn-outline btn-small" style="margin-bottom:14px;" onclick="document.getElementById(\'loadFileInput\').click()">Import contact info from a Resume Builder file</button>'
     + '<div class="field-row">'
     + fieldInput("Full name","contact.name",c.name,"Jordan Rivera")
     + fieldInput("City, State","contact.cityState",c.cityState,"Garland, TX")
