@@ -7,7 +7,19 @@
   window.dataLayer = window.dataLayer || [];
   function gtag(){dataLayer.push(arguments);}
   gtag('js', new Date());
-  gtag('config', 'G-CMK8B1097T');
+  // Fixed metadata; never pass document content or filenames to analytics.
+  gtag('set', {page_title: 'Cover Letter Builder & Job-Match Coach', page_location: 'https://pathfinder123-creator.github.io/cover-letter-builder/', page_referrer: ''});
+  gtag('config', 'G-CMK8B1097T', {
+    page_title: 'Cover Letter Builder & Job-Match Coach', page_location: 'https://pathfinder123-creator.github.io/cover-letter-builder/', page_referrer: '',
+    allow_google_signals: false, allow_ad_personalization_signals: false,
+    send_page_view: false
+  });
+  const safeBuilderEvents = new Set(['page_view','document_downloaded','document_printed','progress_saved','progress_restored','builder_reset']);
+  function trackBuilder(eventName) {
+    if (!safeBuilderEvents.has(eventName)) return;
+    gtag('event', eventName, {page_title: 'Cover Letter Builder & Job-Match Coach', page_location: 'https://pathfinder123-creator.github.io/cover-letter-builder/', page_referrer: ''});
+  }
+  trackBuilder('page_view');
 </script>
 
 <meta charset="UTF-8">
@@ -387,6 +399,7 @@ function saveProgressFile(){
   const nm = (state.contact.name || "cover_letter").trim().replace(/\s+/g,'_');
   a.download = nm + "_cover_letter_progress.json";
   document.body.appendChild(a); a.click(); a.remove();
+  trackBuilder("progress_saved");
   URL.revokeObjectURL(url);
 }
 function loadProgressFile(input){
@@ -412,6 +425,7 @@ function loadProgressFile(input){
       }
       persist();
       renderAll();
+      trackBuilder("progress_restored");
     }catch(err){
       alert("Couldn't read that file. Make sure it's a progress file saved from this tool.");
     }
@@ -429,6 +443,7 @@ function clearData(){
     openingOverride:null, experience:"", industry:"", closingOverride:null, credentials:"", jobPosting:""
   };
   renderAll();
+  trackBuilder("builder_reset");
 }
 
 /* =====================================================================
@@ -650,6 +665,7 @@ function buildWordDocument(){
     + "</head><body>" + inner + "</body></html>";
 }
 function printLetter(){
+  trackBuilder("document_printed");
   alert("PDF options: In the print dialog, choose Save as PDF. Under More settings, turn off Headers and footers to remove the browser-added date, page title, and URL. Keep Margins at Default (0.75-inch page margins are set by this tool); avoid Minimum or None. Check the preview before saving.");
   window.print();
 }
@@ -662,6 +678,7 @@ function downloadWord(){
   const nm = (state.contact.name || "cover_letter").trim().replace(/\s+/g,'_') || "cover_letter";
   a.download = nm + "_Cover_Letter.doc";
   document.body.appendChild(a); a.click(); a.remove();
+  trackBuilder("document_downloaded");
   URL.revokeObjectURL(url);
   setTimeout(()=>{ alert("Your letter downloaded as a .doc file. Open it in Word (or upload it to Google Docs), then use \"Save As\" and choose .docx to convert it to the standard format you can keep editing."); }, 200);
 }
@@ -1021,7 +1038,6 @@ function renderAll(){
   renderFormPanel();
   renderPreview();
   updateMobileWorkflow();
-  document.title = state.contact.name ? (state.contact.name + " — Cover Letter") : "Cover Letter Builder & Job-Match Coach";
 }
 
 document.addEventListener('input', function(e){
@@ -1031,7 +1047,6 @@ document.addEventListener('input', function(e){
   persist();
   renderPreview();
   renderRail();
-  if(path === "contact.name") document.title = e.target.value ? (e.target.value + " — Cover Letter") : "Cover Letter Builder & Job-Match Coach";
   if(e.target.hasAttribute('data-coach')) updateCoachFeedback(e.target);
 });
 
@@ -1054,5 +1069,6 @@ document.addEventListener('blur', function(e){
   renderAll();
 })();
 </script>
+<aside style="max-width:960px;margin:16px auto;padding:12px 16px;font-size:0.85rem;line-height:1.5" class="analytics-privacy-notice"><strong>Privacy:</strong> Your document and saved progress are handled on your device during ordinary use. Google Analytics measures general usage using browser/device identifiers; personal document details are not intended for analytics. Optional AI features send selected text to an external AI service when you choose to use them. Review that text for identifying details before submitting.</aside><style>@media print{.analytics-privacy-notice{display:none!important}}</style>
 </body>
 </html>
