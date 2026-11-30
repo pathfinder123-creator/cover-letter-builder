@@ -15,9 +15,14 @@
     send_page_view: false
   });
   const safeBuilderEvents = new Set(['page_view','document_downloaded','document_printed','progress_saved','progress_restored','builder_reset']);
+  // Enable only for this page session from DevTools: setBuilderAnalyticsDebug(true).
+  let builderAnalyticsDebug = false;
+  function setBuilderAnalyticsDebug(enabled) { builderAnalyticsDebug = enabled === true; }
   function trackBuilder(eventName) {
     if (!safeBuilderEvents.has(eventName)) return;
-    gtag('event', eventName, {page_title: 'Cover Letter Builder & Job-Match Coach', page_location: 'https://pathfinder123-creator.github.io/cover-letter-builder/', page_referrer: ''});
+    const parameters = {send_to: 'G-CMK8B1097T', page_title: 'Cover Letter Builder & Job-Match Coach', page_location: 'https://pathfinder123-creator.github.io/cover-letter-builder/', page_referrer: ''};
+    if (builderAnalyticsDebug) { parameters.debug_mode = true; console.info('[Builder analytics]', eventName); }
+    try { gtag('event', eventName, parameters); } catch (_) { /* Analytics must not interrupt document actions. */ }
   }
   trackBuilder('page_view');
 </script>
@@ -265,6 +270,8 @@
     .preview-col{background:#fff;padding:0;border:none;}
     .paper{box-shadow:none;padding:0;min-height:0;}
   }
+  .analytics-privacy-notice{padding:10px 16px;background:#F6F9FF;color:#334155;border-bottom:1px solid #C8D8EF;font-size:.85rem;line-height:1.5;}
+  @media print{.analytics-privacy-notice{display:none!important}}
 </style>
 </head>
 <body>
@@ -285,6 +292,7 @@
     <button class="btn btn-primary" onclick="downloadWord()">Download Word Letter</button>
   </div>
 </header>
+<aside class="analytics-privacy-notice" aria-label="Privacy"><strong>Privacy:</strong> Your document and saved progress are handled on your device during ordinary use. Google Analytics measures general usage using browser/device identifiers; personal document details are not intended for analytics. Optional AI features send selected text to an external service only when you choose to use them. Review text for identifying details before submitting.</aside>
 
 <div class="app">
   <nav class="rail" id="rail"></nav>
@@ -372,6 +380,7 @@ function todayFormatted(){
 const STORAGE_KEY = "coverLetterBuilderDraft_v1";
 const AI_POLISH_ENDPOINT = window.CAREER_TOOLS_AI_ENDPOINT || "https://pitch-builder.daniels75040.workers.dev/polish";
 function persist(){
+  delete state.recipient.dateStr;
   try{
     localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
     document.getElementById('saveStatus').textContent = "Saved to this browser at " + new Date().toLocaleTimeString();
@@ -392,14 +401,16 @@ function loadFromStorage(){
   return false;
 }
 function saveProgressFile(){
+  delete state.recipient.dateStr;
   const blob = new Blob([JSON.stringify(state,null,2)], {type:"application/json"});
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
   const nm = (state.contact.name || "cover_letter").trim().replace(/\s+/g,'_');
   a.download = nm + "_cover_letter_progress.json";
-  document.body.appendChild(a); a.click(); a.remove();
+  document.body.appendChild(a);
   trackBuilder("progress_saved");
+  a.click(); a.remove();
   URL.revokeObjectURL(url);
 }
 function loadProgressFile(input){
@@ -621,7 +632,7 @@ function buildLetterInnerHTML(){
   html += '<p class="r-name">'+esc(c.name||"Your Name")+'</p>';
   html += '<p class="r-contact">'+ (contactBits ? esc(contactBits) : '<span class="r-empty">City, State | Phone | Email | LinkedIn</span>') +'</p>';
 
-  html += rowRightAlign(r.dateStr || todayFormatted());
+  html += rowRightAlign(todayFormatted());
 
   html += '<div class="r-recipient">';
   html += '<div style="margin:0;">'+esc(r.companyName || "Company Name")+'</div>';
@@ -665,8 +676,10 @@ function buildWordDocument(){
     + "</head><body>" + inner + "</body></html>";
 }
 function printLetter(){
+  renderPreview();
   trackBuilder("document_printed");
   alert("PDF options: In the print dialog, choose Save as PDF. Under More settings, turn off Headers and footers to remove the browser-added date, page title, and URL. Keep Margins at Default (0.75-inch page margins are set by this tool); avoid Minimum or None. Check the preview before saving.");
+  renderPreview();
   window.print();
 }
 function downloadWord(){
@@ -677,8 +690,9 @@ function downloadWord(){
   a.href = url;
   const nm = (state.contact.name || "cover_letter").trim().replace(/\s+/g,'_') || "cover_letter";
   a.download = nm + "_Cover_Letter.doc";
-  document.body.appendChild(a); a.click(); a.remove();
+  document.body.appendChild(a);
   trackBuilder("document_downloaded");
+  a.click(); a.remove();
   URL.revokeObjectURL(url);
   setTimeout(()=>{ alert("Your letter downloaded as a .doc file. Open it in Word (or upload it to Google Docs), then use \"Save As\" and choose .docx to convert it to the standard format you can keep editing."); }, 200);
 }
@@ -811,7 +825,7 @@ function renderRecipientTab(){
     + '</div>'
     + '<div class="field-row">'
     + fieldInput("Posting code / req ID (optional)","recipient.postingCode",r.postingCode,"REQ-4471")
-    + fieldInput("Letter date","recipient.dateStr",r.dateStr,todayFormatted())
+    + '<div><label>Letter date (automatic)</label><div id="automaticLetterDate">'+esc(todayFormatted())+'</div></div>'
     + '</div>'
     + '<label for="referralField">How did you hear about this role? (optional)</label>'
     + '<input type="text" id="referralField" data-path="recipient.referralSource" value="'+esc(r.referralSource)+'" placeholder="a Collin College career fair, a referral from..., the company\'s careers page">'
@@ -844,7 +858,7 @@ function toggleOverride(key, checked, seedText){
 }
 
 function aiPolishPanelHTML(fieldKey,prefix){
-  return '<div class="ai-polish"><div class="ai-polish-head"><div><div class="ai-polish-title">✨ Polish with AI <span style="font-size:0.68rem;">(OPTIONAL)</span></div><div class="ai-polish-note">Lightly improves grammar, flow, coherence, and job/industry wording without inventing accomplishments, qualifications, or company knowledge.</div></div><button type="button" class="btn btn-primary btn-small" id="'+prefix+'Btn" onclick="polishCoverParagraphWithAI(\''+fieldKey+'\',\''+prefix+'\')">Polish with AI</button></div><div class="ai-status" id="'+prefix+'Status">This paragraph is sent only if you choose this option.</div><div class="ai-result" id="'+prefix+'Result"><div class="ai-output" id="'+prefix+'Output"></div><div class="ai-actions"><button type="button" class="btn btn-primary btn-small" onclick="useAICoverParagraph(\''+fieldKey+'\',\''+prefix+'\')">Use Polished Version</button><button type="button" class="btn btn-outline btn-small" onclick="dismissAICoverParagraph(\''+prefix+'\')">Keep My Original</button></div></div></div>';
+  return '<div class="ai-polish"><div class="ai-polish-head"><div><div class="ai-polish-title">✨ Polish with AI <span style="font-size:0.68rem;">(OPTIONAL)</span></div><div class="ai-polish-note">Lightly improves grammar, flow, coherence, and job/industry wording without inventing accomplishments, qualifications, or company knowledge. This sends your paragraph and selected job terms to an external AI service. Remove identifying details before submitting.</div></div><button type="button" class="btn btn-primary btn-small" id="'+prefix+'Btn" onclick="polishCoverParagraphWithAI(\''+fieldKey+'\',\''+prefix+'\')">Polish with AI</button></div><div class="ai-status" id="'+prefix+'Status">This paragraph is sent only if you choose this option.</div><div class="ai-result" id="'+prefix+'Result"><div class="ai-output" id="'+prefix+'Output"></div><div class="ai-actions"><button type="button" class="btn btn-primary btn-small" onclick="useAICoverParagraph(\''+fieldKey+'\',\''+prefix+'\')">Use Polished Version</button><button type="button" class="btn btn-outline btn-small" onclick="dismissAICoverParagraph(\''+prefix+'\')">Keep My Original</button></div></div></div>';
 }
 const aiCoverText={experience:'',industry:''};
 function coverJobTerms(){
@@ -1060,15 +1074,27 @@ document.addEventListener('blur', function(e){
   renderRail();
 }, true);
 
+function refreshLetterDate(){
+  const field = document.getElementById("automaticLetterDate");
+  if(field) field.textContent = todayFormatted();
+  renderPreview();
+}
+window.addEventListener("pageshow", refreshLetterDate);
+window.addEventListener("focus", refreshLetterDate);
+window.addEventListener("beforeprint", refreshLetterDate);
+document.addEventListener("visibilitychange", () => { if(!document.hidden) refreshLetterDate(); });
+let lastLetterDate = todayFormatted();
+setInterval(() => { const now = todayFormatted(); if(now !== lastLetterDate){ lastLetterDate = now; refreshLetterDate(); } }, 1000);
+
 /* =====================================================================
    INIT
    ===================================================================== */
 (function init(){
   loadFromStorage();
-  if(!state.recipient.dateStr) state.recipient.dateStr = todayFormatted();
+  delete state.recipient.dateStr;
   renderAll();
 })();
 </script>
-<aside style="max-width:960px;margin:16px auto;padding:12px 16px;font-size:0.85rem;line-height:1.5" class="analytics-privacy-notice"><strong>Privacy:</strong> Your document and saved progress are handled on your device during ordinary use. Google Analytics measures general usage using browser/device identifiers; personal document details are not intended for analytics. Optional AI features send selected text to an external AI service when you choose to use them. Review that text for identifying details before submitting.</aside><style>@media print{.analytics-privacy-notice{display:none!important}}</style>
+
 </body>
 </html>
